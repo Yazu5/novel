@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>My Iris | Digital Novel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+</head>
+<body oncontextmenu="return false;">
+
+    <audio id="bgMusic" loop>
+        <source src="sadmusic.mp3" type="audio/mpeg">
+    </audio>
+
+    <audio id="flipSound">
+        <source src="https://www.soundjay.com/misc/sounds/page-flip-01a.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="book-container">
+        <div id="book" class="st-page-flip">
+            <div class="page">
+                <div class="page-content center">
+                    <h1>MY IRIS</h1>
+                    <p>Click anywhere to start reading<br>(Music & Sound Enabled)</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const bookElement = document.getElementById('book');
+            const audio = document.getElementById('bgMusic');
+            const flipSound = document.getElementById('flipSound');
+
+            flipSound.volume = 1.0; // Max volume for flip sound
+
+            document.body.addEventListener('click', () => { 
+                audio.play(); 
+            }, { once: true });
+
+            fetch('story.json')
+                .then(response => response.json())
+                .then(storyData => {
+                    bookElement.innerHTML = ''; 
+                    let globalPageNum = 2;
+                    let chapterIndex = [];
+                    const storyPages = [];
+
+                    // Logic to split text and calculate page numbers
+                    storyData.forEach((item) => {
+                        chapterIndex.push({ num: item.chapter, title: item.title, page: globalPageNum });
+                        
+                        const words = item.content.split(' ');
+                        let currentPageWords = [];
+                        let subPage = 1;
+
+                        const tempDiv = document.createElement('div');
+                        tempDiv.className = 'measure-div';
+                        document.body.appendChild(tempDiv);
+
+                        for (let i = 0; i < words.length; i++) {
+                            currentPageWords.push(words[i]);
+                            tempDiv.innerText = currentPageWords.join(' ');
+
+                            if (tempDiv.offsetHeight > 450 || i === words.length - 1) {
+                                if (tempDiv.offsetHeight > 450) {
+                                    currentPageWords.pop();
+                                    i--;
+                                }
+                                const page = document.createElement('div');
+                                page.className = 'page';
+                                const subTitle = subPage > 1 ? ` (cont.)` : '';
+                                page.innerHTML = `
+                                    <div class="page-content">
+                                        <div class="chapter-header">Chapter ${item.chapter}: ${item.title}${subTitle}</div>
+                                        <div class="text-block"><p>${currentPageWords.join(' ')}</p></div>
+                                        <div class="page-footer">page ${globalPageNum}</div>
+                                    </div>`;
+                                storyPages.push(page);
+                                currentPageWords = [];
+                                globalPageNum++;
+                                subPage++;
+                            }
+                        }
+                        document.body.removeChild(tempDiv);
+                    });
+
+                    // Build Table of Contents
+                    const tocPage = document.createElement('div');
+                    tocPage.className = 'page toc';
+                    let tocHTML = `<div class="page-content"><h2 class="toc-title">Chapters</h2><ul class="chapter-list">`;
+                    chapterIndex.forEach(idx => {
+                        tocHTML += `<li><strong>Ch. ${idx.num}: ${idx.title}</strong> <span class="dots"></span> page ${idx.page}</li>`;
+                    });
+                    tocHTML += `</ul><div class="page-footer">page 1</div></div>`;
+                    tocPage.innerHTML = tocHTML;
+                    
+                    bookElement.appendChild(tocPage);
+                    storyPages.forEach(p => bookElement.appendChild(p));
+
+                    // Initialize 3D Flip
+                    const pageFlip = new St.PageFlip(bookElement, {
+                        width: 500, height: 700, size: "stretch",
+                        minWidth: 315, maxWidth: 2000, minHeight: 420, maxHeight: 2500,
+                        maxShadowOpacity: 0.6, showCover: false, mobileScrollSupport: true
+                    });
+
+                    pageFlip.loadFromHTML(document.querySelectorAll('.page'));
+
+                    pageFlip.on('flip', (e) => {
+                        flipSound.currentTime = 0;
+                        flipSound.play();
+                    });
+                });
+        });
+
+        // Security: Block Copying
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && ['c', 'u', 's', 'p', 'a'].includes(e.key.toLowerCase())) e.preventDefault();
+        });
+    </script>
+</body>
+</html>
